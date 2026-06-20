@@ -1,0 +1,15 @@
+Apple Container Desktop
+Copyright 2026 Apple Container Desktop contributors
+
+This product includes software developed by Apple Inc. and contributors:
+
+  apple/container
+  https://github.com/apple/container
+  License: Apache License 2.0
+
+Release builds embed Apple's official signed `container` runtime payload from:
+
+  https://github.com/apple/container/releases/tag/0.12.1
+
+The Apple `container` payload is downloaded during packaging and is not committed
+to this repository.

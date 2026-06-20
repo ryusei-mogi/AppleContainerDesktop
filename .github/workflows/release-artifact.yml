@@ -1,0 +1,21 @@
+name: Release Artifact
+
+on:
+  workflow_dispatch:
+
+jobs:
+  package:
+    name: Build app zip
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build zip
+        run: ./Scripts/release-zip.sh
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AppleContainerDesktop
+          path: Build/AppleContainerDesktop-*.zip
