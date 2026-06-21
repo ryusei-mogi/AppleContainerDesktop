@@ -10,7 +10,6 @@ final class AppStore: ObservableObject {
     @Published var volumes: [VolumeRecord] = []
     @Published var networks: [NetworkRecord] = []
     @Published var registries: [RegistryRecord] = []
-    @Published var machines: [MachineRecord] = []
     @Published var selectedContainerID: String?
     @Published var selectedImageID: String?
     @Published var selectedVolumeName: String?
@@ -86,14 +85,13 @@ final class AppStore: ObservableObject {
             volumes = []
             networks = []
             registries = []
-            machines = []
             lastError = summary.statusText
             return
         }
 
         async let statsResult = cli.run(["stats", "--format", "json", "--no-stream"], timeout: 10)
         async let containerResult = cli.run(["list", "--all", "--format", "json"], timeout: 15)
-        async let imageResult = cli.run(["image", "list", "--format", "json", "--verbose"], timeout: 15)
+        async let imageResult = cli.run(["image", "list", "--format", "json"], timeout: 15)
         async let volumeResult = cli.run(["volume", "list", "--format", "json"], timeout: 15)
         async let networkResult = cli.run(["network", "list", "--format", "json"], timeout: 15)
         async let registryResult = cli.run(["registry", "list", "--format", "json"], timeout: 15)
@@ -112,16 +110,7 @@ final class AppStore: ObservableObject {
         volumes = ContainerOutputParser.volumes(from: volumeList.combinedOutput)
         networks = ContainerOutputParser.networks(from: networkList.combinedOutput)
         registries = ContainerOutputParser.registries(from: registryList.combinedOutput)
-        machines = []
         builderStatus = builder.succeeded ? ContainerOutputParser.prettyJSONOrRaw(builder.combinedOutput) : builder.combinedOutput
-
-        rememberIfFailed(status)
-        rememberIfFailed(containerList)
-        rememberIfFailed(imageList)
-        rememberIfFailed(volumeList)
-        rememberIfFailed(networkList)
-        rememberIfFailed(registryList)
-        rememberIfFailed(builder)
 
         lastError = [
             status,
@@ -465,18 +454,6 @@ final class AppStore: ObservableObject {
         await runAction(args, timeout: 90)
     }
 
-    func stopMachine(_ machine: MachineRecord) async {
-        await runAction(["machine", "stop", machine.id], timeout: 120)
-    }
-
-    func deleteMachine(_ machine: MachineRecord) async {
-        await runAction(["machine", "delete", machine.id], timeout: 120)
-    }
-
-    func setDefaultMachine(_ machine: MachineRecord) async {
-        await runAction(["machine", "set-default", machine.id], timeout: 60)
-    }
-
     func runCustomCommand(_ command: String) async {
         var parts = ShellWords.split(command)
         if parts.first == "container" {
@@ -523,12 +500,6 @@ final class AppStore: ObservableObject {
         )
         if recentCommands.count > 60 {
             recentCommands.removeLast(recentCommands.count - 60)
-        }
-    }
-
-    private func rememberIfFailed(_ result: CommandResult) {
-        if !result.succeeded {
-            remember(result)
         }
     }
 }

@@ -347,11 +347,12 @@ enum ContainerOutputParser {
         let versionText = version.combinedOutput
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .nilIfBlank ?? "Unknown"
-        let statusText = status.combinedOutput
+        let rawStatusText = status.combinedOutput
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .nilIfBlank ?? "No status output."
+        let statusText = statusSummaryText(from: rawStatusText)
 
-        let lower = statusText.lowercased()
+        let lower = rawStatusText.lowercased()
         let health: RuntimeHealth
         if status.succeeded && (lower.contains("running") || lower.contains("healthy") || lower.contains("started")) {
             health = .ready
@@ -446,22 +447,6 @@ enum ContainerOutputParser {
         }
     }
 
-    static func machines(from text: String) -> [MachineRecord] {
-        records(from: text).map { dictionary in
-            let id = string(dictionary, ["id", "ID", "name", "Name"])
-            let name = string(dictionary, ["name", "Name"])
-            let defaultValue = string(dictionary, ["default", "Default", "isDefault"]).lowercased()
-            return MachineRecord(
-                id: id.isEmpty ? UUID().uuidString : id,
-                name: name.isEmpty ? id : name,
-                state: string(dictionary, ["state", "State", "status", "Status"]),
-                cpus: string(dictionary, ["cpus", "CPUs", "cpu"]),
-                memory: string(dictionary, ["memory", "Memory"]),
-                defaultMachine: ["true", "yes", "*", "1"].contains(defaultValue)
-            )
-        }
-    }
-
     static func stats(from text: String) -> [String: ResourceSnapshot] {
         var snapshots: [String: ResourceSnapshot] = [:]
         for dictionary in records(from: text) {
@@ -490,6 +475,51 @@ enum ContainerOutputParser {
         return result
     }
 
+    private static func statusSummaryText(from text: String) -> String {
+        guard let data = jsonSubstring(in: text)?.data(using: .utf8),
+              let dictionary = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else {
+            return conciseRawStatus(text)
+        }
+
+        var sentences: [String] = []
+        if let status = string(dictionary, ["status", "Status"]).nilIfBlank {
+            sentences.append("Service \(status).")
+        } else {
+            sentences.append("System status returned by Apple container.")
+        }
+
+        if let apiVersion = string(dictionary, ["apiServerVersion", "apiServerBuild", "apiServerAppName"]).nilIfBlank {
+            sentences.append("API server: \(apiVersion).")
+        }
+
+        if let appRoot = string(dictionary, ["appRoot"]).nilIfBlank {
+            sentences.append("App root: \(displayPath(appRoot)).")
+        }
+
+        return sentences.joined(separator: " ")
+    }
+
+    private static func conciseRawStatus(_ text: String) -> String {
+        let lines = text
+            .split(whereSeparator: \.isNewline)
+            .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        let joined = lines.prefix(4).joined(separator: "\n")
+        guard joined.count > 500 else { return joined.nilIfBlank ?? "No status output." }
+        return String(joined.prefix(497)) + "..."
+    }
+
+    private static func displayPath(_ path: String) -> String {
+        var result = path
+        let home = NSHomeDirectory()
+        if result.hasPrefix(home) {
+            result = "~" + result.dropFirst(home.count)
+        }
+        guard result.count > 110 else { return result }
+        return String(result.prefix(54)) + "..." + String(result.suffix(48))
+    }
+
     private static func records(from text: String) -> [[String: Any]] {
         guard let json = jsonSubstring(in: text),
               let data = json.data(using: .utf8),
@@ -503,7 +533,7 @@ enum ContainerOutputParser {
         }
 
         if let dictionary = object as? [String: Any] {
-            for key in ["containers", "images", "volumes", "networks", "registries", "machines", "items", "data"] {
+            for key in ["containers", "images", "volumes", "networks", "registries", "items", "data"] {
                 if let array = dictionary[key] as? [[String: Any]] {
                     return array
                 }

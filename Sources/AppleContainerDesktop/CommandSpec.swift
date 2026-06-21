@@ -263,10 +263,13 @@ enum ContainerCommandCatalog {
 
     static func args(for spec: ContainerCommandSpec, flags: Set<String>, values: [String: String], positionalText: String) -> [String] {
         var args = spec.base
+        let jsonFormatSelected = values["--format"]?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased() == "json"
         for option in spec.options {
             switch option.kind {
             case .flag:
-                if flags.contains(option.id) {
+                if flags.contains(option.id) && !(jsonFormatSelected && option.conflictsWithJSONFormat) {
                     args.append(option.primaryName)
                 }
             case .value:
@@ -377,5 +380,11 @@ enum ContainerCommandCatalog {
             options.insert(flag("--detach", "-d", "Run detached."), at: 13)
         }
         return options
+    }
+}
+
+private extension CommandOptionSpec {
+    var conflictsWithJSONFormat: Bool {
+        id == "--quiet" || id == "--verbose"
     }
 }

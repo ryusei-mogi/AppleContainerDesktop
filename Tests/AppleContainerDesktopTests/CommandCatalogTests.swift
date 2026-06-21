@@ -68,4 +68,16 @@ final class CommandCatalogTests: XCTestCase {
         XCTAssertEqual(args.filter { $0 == "--volume" }.count, 2)
         XCTAssertTrue(args.contains("--read-only"))
     }
+
+    func testJSONFormatOmitsIncompatibleQuietAndVerboseFlags() {
+        let spec = ContainerCommandCatalog.spec(id: "image.list")
+        let args = ContainerCommandCatalog.args(
+            for: spec,
+            flags: ["--quiet", "--verbose"],
+            values: ["--format": "json"],
+            positionalText: ""
+        )
+
+        XCTAssertEqual(args, ["image", "list", "--format", "json"])
+    }
 }

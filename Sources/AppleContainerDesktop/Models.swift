@@ -175,15 +175,6 @@ struct RegistryRecord: Identifiable, Hashable {
     var scheme: String
 }
 
-struct MachineRecord: Identifiable, Hashable {
-    var id: String
-    var name: String
-    var state: String
-    var cpus: String
-    var memory: String
-    var defaultMachine: Bool
-}
-
 struct BuildOptions: Equatable {
     var contextPath: String = FileManager.default.currentDirectoryPath
     var dockerfilePath: String = ""

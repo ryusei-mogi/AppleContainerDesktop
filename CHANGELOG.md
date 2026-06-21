@@ -4,11 +4,18 @@ All notable changes to Apple Container Desktop are documented here.
 
 ## Unreleased
 
+## 0.1.1 - 2026-06-21
+
+- Fixed Dashboard refresh calls that combined `--format json` with incompatible `--verbose` or `--quiet` flags.
+- Removed unavailable machine-plugin UI paths that could report `Plugin 'container-machine' not found`.
+- Replaced raw system status JSON on the Dashboard with a concise runtime summary.
+- Stopped recording internal background refresh failures in Recent Commands.
+
+## 0.1.0 - 2026-06-20
+
 - Polished public documentation for the open-source repository.
 - Added installation, quick start, troubleshooting, FAQ, privacy, known limitations, signing, and release process documentation.
 - Added CODEOWNERS, EditorConfig, and Dependabot configuration for repository maintenance.
-
-## 0.1.0 - 2026-06-20
 
 Initial open-source release.
 

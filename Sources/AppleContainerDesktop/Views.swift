@@ -1037,60 +1037,6 @@ struct RegistriesView: View {
     }
 }
 
-struct MachinesView: View {
-    @EnvironmentObject private var store: AppStore
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            PageHeader("Machines", subtitle: "Container machines for VM-backed development workflows") {
-                Button {
-                    Task { await store.refreshAll() }
-                } label: {
-                    Label("Refresh", systemImage: "arrow.clockwise")
-                }
-            }
-
-            if store.machines.isEmpty {
-                EmptyStateView(title: "No machines", message: "Create machines from the container CLI when you need persistent VM shells.", systemImage: "desktopcomputer")
-            } else {
-                List {
-                    ForEach(store.machines) { machine in
-                        HStack {
-                            Image(systemName: machine.defaultMachine ? "checkmark.seal.fill" : "desktopcomputer")
-                                .foregroundStyle(machine.defaultMachine ? .green : .secondary)
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(machine.name)
-                                    .font(.headline)
-                                Text(machine.id)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Text(machine.state)
-                                .font(.caption)
-                            Button("Default") {
-                                Task { await store.setDefaultMachine(machine) }
-                            }
-                            .disabled(machine.defaultMachine)
-                            Button("Stop") {
-                                Task { await store.stopMachine(machine) }
-                            }
-                            Button(role: .destructive) {
-                                Task { await store.deleteMachine(machine) }
-                            } label: {
-                                Image(systemName: "trash")
-                            }
-                        }
-                        .padding(.vertical, 5)
-                    }
-                }
-                .listStyle(.inset)
-            }
-        }
-        .pagePadding()
-    }
-}
-
 struct DiagnosticsView: View {
     @EnvironmentObject private var store: AppStore
     @State private var command = "container system status --format json"
