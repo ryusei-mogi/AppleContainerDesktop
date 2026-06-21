@@ -17,6 +17,7 @@ Check:
 
 ```sh
 ./Scripts/check-oss-ready.sh
+./Scripts/smoke-gui-refresh.sh
 ```
 
 ## 3. Build the Artifact

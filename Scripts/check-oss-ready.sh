@@ -38,6 +38,7 @@ required_files=(
   "Scripts/generate-app-icon.swift"
   "Scripts/build-app.sh"
   "Scripts/release-zip.sh"
+  "Scripts/smoke-gui-refresh.sh"
   "Assets/AppIcon.png"
   "Assets/AppIcon.icns"
 )
