@@ -4,6 +4,13 @@ All notable changes to Apple Container Desktop are documented here.
 
 ## Unreleased
 
+## 0.1.2 - 2026-06-22
+
+- Added a GUI startup smoke test that records the app's real bundled `container` CLI calls.
+- Verified Dashboard refresh no longer calls unavailable machine-plugin commands.
+- Verified JSON refresh commands do not combine `--format json` with incompatible `--quiet` or `--verbose` flags.
+- Added the GUI smoke test to the release checklist.
+
 ## 0.1.1 - 2026-06-21
 
 - Fixed Dashboard refresh calls that combined `--format json` with incompatible `--verbose` or `--quiet` flags.

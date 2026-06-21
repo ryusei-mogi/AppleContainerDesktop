@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP_NAME="AppleContainerDesktop"
-VERSION="${VERSION:-0.1.1}"
+VERSION="${VERSION:-0.1.2}"
 APP_DIR="$ROOT_DIR/Build/$APP_NAME.app"
 ZIP_PATH="$ROOT_DIR/Build/$APP_NAME-$VERSION.zip"
 
