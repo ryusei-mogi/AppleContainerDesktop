@@ -5,6 +5,8 @@ All notable changes to Apple Container Desktop are documented here.
 ## Unreleased
 
 - Polished public documentation for the open-source repository.
+- Added installation, quick start, troubleshooting, FAQ, privacy, known limitations, signing, and release process documentation.
+- Added CODEOWNERS, EditorConfig, and Dependabot configuration for repository maintenance.
 
 ## 0.1.0 - 2026-06-20
 

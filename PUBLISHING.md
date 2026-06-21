@@ -22,6 +22,7 @@ Native macOS SwiftUI desktop app for Apple's container runtime.
 
 - [ ] Confirm the target Apple `container` version in `README.md`, `NOTICE`, and `Vendor/apple-container/<version>/README.md`.
 - [ ] Confirm Command Center coverage for the target CLI release.
+- [ ] Confirm installation, troubleshooting, privacy, and known-limitations docs are current.
 - [ ] Run `./Scripts/check-oss-ready.sh`.
 - [ ] Run `./Scripts/release-zip.sh`.
 - [ ] Confirm `git status --short` is clean.
@@ -56,3 +57,5 @@ Build/AppleContainerDesktop-<version>.zip
 ## Current Distribution Note
 
 The initial release artifact is not Developer ID signed or notarized. Keep that clear in release notes until signing is added.
+
+See [docs/SIGNING_AND_NOTARIZATION.md](docs/SIGNING_AND_NOTARIZATION.md).

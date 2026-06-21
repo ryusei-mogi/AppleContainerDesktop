@@ -98,12 +98,20 @@ See [NOTICE](NOTICE) for attribution and [docs/CLI_COVERAGE.md](docs/CLI_COVERAG
 
 ## Project Documentation
 
+- [Installation](docs/INSTALL.md)
+- [Quick start](docs/QUICK_START.md)
+- [Troubleshooting](docs/TROUBLESHOOTING.md)
+- [FAQ](docs/FAQ.md)
+- [Known limitations](docs/KNOWN_LIMITATIONS.md)
+- [Privacy](docs/PRIVACY.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [CLI coverage](docs/CLI_COVERAGE.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
 - [Support](SUPPORT.md)
 - [Release and publishing checklist](PUBLISHING.md)
+- [Release process](docs/RELEASE_PROCESS.md)
+- [Signing and notarization](docs/SIGNING_AND_NOTARIZATION.md)
 - [Roadmap](ROADMAP.md)
 - [Changelog](CHANGELOG.md)
 

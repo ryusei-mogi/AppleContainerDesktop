@@ -11,6 +11,7 @@ Apple Container Desktop is early-stage software. The near-term focus is making t
 - Persisted table sorting, filtering, and column preferences
 - More structured editors for mounts, ports, DNS, labels, and capabilities
 - Screenshots and short demo clips for the public README
+- Homebrew cask or tap once signing and notarization are in place
 
 ## Later
 
