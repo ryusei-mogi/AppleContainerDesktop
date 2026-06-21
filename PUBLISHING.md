@@ -1,37 +1,58 @@
-# Publishing Checklist
+# Release and Publishing Checklist
 
-Use this checklist when creating the public GitHub repository.
+Use this checklist when publishing a new release.
 
-## Before First Push
+## Repository Setup
 
-- [ ] Choose the final GitHub owner and repository name.
-- [ ] Replace the clone URL in `README.md` if needed.
-- [ ] Confirm the maintainer contact path in `SECURITY.md`.
-- [ ] Run `./Scripts/check-oss-ready.sh`.
-- [ ] Confirm `Command Center` covers the intended Apple `container` CLI release.
-- [ ] Confirm `git add --dry-run .` does not include `.pkg`, `expanded/`, `.build`, or `Build`.
-
-## GitHub Repository Settings
-
-- [ ] Enable Issues.
-- [ ] Enable Discussions if desired.
-- [ ] Enable private vulnerability reporting.
-- [ ] Add repository topics:
+- [ ] Issues are enabled.
+- [ ] Private vulnerability reporting is enabled.
+- [ ] Repository topics are set:
   - `macos`
   - `swiftui`
   - `containers`
   - `apple-container`
-  - `docker-desktop-alternative`
-- [ ] Set repository description:
+  - `container-desktop`
+- [ ] Repository description is set:
 
 ```text
 Native macOS SwiftUI desktop app for Apple's container runtime.
 ```
 
-## First Release
+## Before Tagging
 
+- [ ] Confirm the target Apple `container` version in `README.md`, `NOTICE`, and `Vendor/apple-container/<version>/README.md`.
+- [ ] Confirm Command Center coverage for the target CLI release.
+- [ ] Run `./Scripts/check-oss-ready.sh`.
 - [ ] Run `./Scripts/release-zip.sh`.
-- [ ] Create a GitHub release from `CHANGELOG.md`.
-- [ ] Attach `Build/AppleContainerDesktop-0.1.0.zip`.
-- [ ] Note that the app embeds Apple's official signed `container` 0.12.1 payload.
-- [ ] Add signing/notarization notes if the artifact is not yet Developer ID signed.
+- [ ] Confirm `git status --short` is clean.
+- [ ] Confirm `git add --dry-run .` does not include:
+  - `.pkg`
+  - `expanded/`
+  - `.build`
+  - `Build`
+
+## Release Artifact
+
+The release zip is created by:
+
+```sh
+./Scripts/release-zip.sh
+```
+
+Expected output:
+
+```text
+Build/AppleContainerDesktop-<version>.zip
+```
+
+## GitHub Release
+
+- [ ] Create a tag such as `v0.1.0`.
+- [ ] Create release notes from `CHANGELOG.md`.
+- [ ] Attach the zip artifact from `Build/`.
+- [ ] State whether the artifact is signed and notarized.
+- [ ] State which Apple `container` payload is embedded.
+
+## Current Distribution Note
+
+The initial release artifact is not Developer ID signed or notarized. Keep that clear in release notes until signing is added.

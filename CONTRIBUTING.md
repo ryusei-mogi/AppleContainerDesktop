@@ -1,15 +1,17 @@
 # Contributing
 
-Thanks for helping improve Apple Container Desktop.
+Thanks for your interest in improving Apple Container Desktop.
+
+This project is intentionally thin around the runtime. The app should make Apple's `container` CLI easier to use, but it should not reimplement the runtime or rely on private Apple APIs.
 
 ## Development Setup
 
 ```sh
-swift build
+swift test
 swift run
 ```
 
-For app bundle testing with the bundled Apple `container` CLI:
+To test a full app bundle with the bundled Apple `container` payload:
 
 ```sh
 ./Scripts/prepare-vendor-cli.sh
@@ -17,24 +19,43 @@ For app bundle testing with the bundled Apple `container` CLI:
 open Build/AppleContainerDesktop.app
 ```
 
-## Pull Request Checklist
+Before opening a pull request:
 
-- Keep changes focused and easy to review.
-- Run `./Scripts/check-oss-ready.sh` before opening a pull request.
-- Update `README.md` when behavior or user-facing workflows change.
-- Do not commit `Vendor/apple-container/*/*.pkg`, expanded payloads, `.build`, or `Build`.
-- Prefer small SwiftUI components and keep shelling out to Apple's official CLI.
+```sh
+./Scripts/check-oss-ready.sh
+```
 
-## Runtime Policy
+## Contribution Guidelines
 
-This app wraps Apple's `container` CLI. It should not reimplement the runtime or depend on private Apple APIs.
+- Keep pull requests focused and reviewable.
+- Prefer native SwiftUI controls over custom drawing for ordinary app UI.
+- Keep command construction explicit and easy to inspect.
+- Preserve command preview, command history, and error output for user-triggered CLI actions.
+- Add or update tests when command coverage or command construction changes.
+- Update public documentation for user-visible behavior changes.
+- Do not commit Apple installer packages, expanded Apple runtime payloads, `.build`, or `Build`.
 
-When adding CLI features:
+## CLI Coverage Policy
 
-- Keep command construction explicit.
-- Preserve command history and error output.
-- Avoid destructive operations without clear labels.
-- Keep the custom CLI path override working.
+Apple Container Desktop targets a specific Apple `container` CLI release at packaging time.
+
+When adding or changing command coverage:
+
+1. Check the relevant `container ... --help` output.
+2. Update `CommandSpec.swift`.
+3. Update `CommandCatalogTests.swift`.
+4. Keep specialized workflow screens and Command Center behavior consistent.
+5. Run `./Scripts/check-oss-ready.sh`.
+
+## Commit Style
+
+Use clear, conventional commit messages:
+
+```text
+feat(command-center): expose image save options
+fix(runtime): preserve bundled CLI install root
+docs(readme): clarify release installation
+```
 
 ## License
 

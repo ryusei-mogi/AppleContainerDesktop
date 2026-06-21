@@ -17,6 +17,12 @@ body:
     validations:
       required: true
   - type: textarea
+    id: cli
+    attributes:
+      label: Related Apple container CLI command
+      description: If this maps to a CLI workflow, include the command or option.
+      placeholder: "container image save --output ..."
+  - type: textarea
     id: alternatives
     attributes:
       label: Alternatives considered

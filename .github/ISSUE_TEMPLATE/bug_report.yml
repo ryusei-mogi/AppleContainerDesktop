@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting a bug. Please remove secrets from all command output.
+        Thanks for reporting a bug. Please remove secrets from command output, screenshots, paths, environment variables, and registry-related logs.
   - type: input
     id: app-version
     attributes:
@@ -28,6 +28,22 @@ body:
       placeholder: "container CLI version 0.12.1"
     validations:
       required: true
+  - type: dropdown
+    id: cli-repro
+    attributes:
+      label: Does the issue reproduce with Apple's container CLI outside this app?
+      options:
+        - "Yes"
+        - "No"
+        - "I have not checked"
+    validations:
+      required: true
+  - type: input
+    id: command-preview
+    attributes:
+      label: Command preview
+      description: Paste the command preview from the app when relevant.
+      placeholder: "container run ..."
   - type: textarea
     id: steps
     attributes:
@@ -52,3 +68,8 @@ body:
     attributes:
       label: Logs or screenshots
       description: Paste relevant diagnostics with secrets removed.
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Include screenshots, runtime state, or notes about custom CLI paths when useful.

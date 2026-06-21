@@ -1,17 +1,27 @@
 # Roadmap
 
+Apple Container Desktop is early-stage software. The near-term focus is making the app safer, clearer, and easier to distribute.
+
 ## Near Term
 
-- Signed and notarized release artifacts
-- App icon and first-run onboarding
-- Safer confirmation flows for destructive operations
-- Persisted table sorting and filters
-- Better progress streaming for long-running build and pull operations
+- Developer ID signing and notarized release artifacts
+- First-run onboarding for Apple's `container` runtime requirements
+- Safer confirmation flows for destructive commands
+- Better progress streaming for long-running pull, push, save, load, and build operations
+- Persisted table sorting, filtering, and column preferences
+- More structured editors for mounts, ports, DNS, labels, and capabilities
+- Screenshots and short demo clips for the public README
 
 ## Later
 
-- Container compose-style project files
-- Resource charts
 - Menu bar runtime status
-- In-app update checks for Apple's `container` runtime
-- Localized Japanese and English UI text
+- Resource charts for containers and builder workloads
+- Compose-style project files for repeatable local environments
+- Runtime update checks for Apple's `container` release stream
+- Localization for Japanese and English UI text
+
+## Non-Goals
+
+- Reimplementing Apple's container runtime
+- Depending on private Apple APIs
+- Committing Apple installer packages or expanded runtime payloads to this repository

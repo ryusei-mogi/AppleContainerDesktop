@@ -1,113 +1,118 @@
 # Apple Container Desktop
 
-Apple Container Desktop is a native macOS SwiftUI app for Apple's [`container`](https://github.com/apple/container) runtime. It provides a Docker Desktop-style control surface while keeping the runtime itself delegated to Apple's official CLI.
+[![CI](https://github.com/ryusei-mogi/AppleContainerDesktop/actions/workflows/ci.yml/badge.svg)](https://github.com/ryusei-mogi/AppleContainerDesktop/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/ryusei-mogi/AppleContainerDesktop)](https://github.com/ryusei-mogi/AppleContainerDesktop/releases)
+[![License](https://img.shields.io/github/license/ryusei-mogi/AppleContainerDesktop)](LICENSE)
 
-The app bundle embeds Apple's signed `container` CLI payload during release builds, so end users do not need to install the CLI separately.
+Apple Container Desktop is a native macOS SwiftUI app for Apple's [`container`](https://github.com/apple/container) runtime.
 
-## Features
+It gives Apple container users a desktop control surface for everyday container work while keeping the runtime boundary clean: the app shells out to Apple's official CLI instead of reimplementing container execution.
 
-- Runtime dashboard with service health, version, and command history
-- Container list, run, start, stop, kill, delete, logs, inspect, and exec
-- Image pull, build, inspect, delete, and prune
-- Volume and network create, inspect, delete, and prune
-- Builder, registry, machine, diagnostics, and settings screens
-- Command Center with spec-driven GUI forms for every documented `container 0.12.1` leaf command and option
-- Bundled Apple `container` CLI with a configurable override path
-- Native SwiftUI macOS interface
+> Status: early open-source release. The app is useful for local workflows, but the downloadable artifact is not yet Developer ID signed or notarized.
+
+## What It Does
+
+- Shows runtime health, CLI version, command history, and recent activity
+- Runs, creates, starts, stops, kills, deletes, inspects, exports, and logs containers
+- Supports CPU, memory, environment, DNS, network, port, volume, mount, tmpfs, runtime, capability, Rosetta, SSH agent, and virtualization settings
+- Pulls, pushes, saves, loads, tags, inspects, deletes, and prunes images
+- Creates, inspects, deletes, and prunes volumes and networks
+- Starts, stops, deletes, and configures the image builder
+- Manages registry logins and diagnostics
+- Provides a Command Center with GUI forms for every documented Apple `container` 0.12.1 leaf command and option
+- Bundles Apple's signed `container` CLI payload into release app bundles
 
 ## Requirements
 
-- Apple Silicon Mac
-- macOS 26 for Apple's `container` runtime
-- macOS 14+ to build and run the app shell
-- Xcode 26 / Swift 6 or newer
-- GitHub CLI (`gh`) for downloading the official Apple `container` package during app bundle builds
+Runtime use:
 
-## Quick Start
+- Apple Silicon Mac
+- macOS 26 or newer for Apple's `container` runtime
+
+Development:
+
+- macOS 14 or newer for the app shell
+- Xcode 26 / Swift 6 or newer
+- GitHub CLI (`gh`) to download Apple's official `container` release package during app bundle builds
+
+## Install
+
+Download the latest zip from the [Releases page](https://github.com/ryusei-mogi/AppleContainerDesktop/releases), unzip it, and open `AppleContainerDesktop.app`.
+
+Because the first release is not notarized, macOS may require you to open it from Finder with **Open** from the context menu.
+
+## Build From Source
 
 ```sh
-git clone REPOSITORY_URL
+git clone https://github.com/ryusei-mogi/AppleContainerDesktop.git
 cd AppleContainerDesktop
+swift test
 swift run
 ```
 
-`swift run` can use a locally installed `container` CLI or the development vendor payload if you prepare it:
+`swift run` uses the first available CLI in this order:
+
+1. The custom path configured in Settings
+2. The bundled app resource at `Contents/Resources/container-cli/bin/container`
+3. The development vendor payload at `Vendor/apple-container/0.12.1/expanded/Payload`
+4. `/usr/local/bin/container`, `/opt/homebrew/bin/container`, then `PATH`
+
+To prepare the development vendor payload:
 
 ```sh
 ./Scripts/prepare-vendor-cli.sh
-swift run
 ```
 
-## Build the App
+## Build the App Bundle
 
 ```sh
 ./Scripts/build-app.sh
 open Build/AppleContainerDesktop.app
 ```
 
-The build script downloads and expands Apple's official signed package when needed, then embeds the payload into:
+The build script downloads Apple's signed installer package if needed, expands it without installing it globally, and embeds the payload into:
 
 ```text
 Build/AppleContainerDesktop.app/Contents/Resources/container-cli
 ```
 
-The app searches for the CLI in this order:
-
-1. Custom path from Settings
-2. Bundled `Contents/Resources/container-cli/bin/container`
-3. Development vendor payload under `Vendor/apple-container/0.12.1/expanded/Payload`
-4. `/usr/local/bin/container`, `/opt/homebrew/bin/container`, then `PATH`
-
-## Vendored Runtime
-
-This repository does not commit Apple's installer package or expanded runtime payload. They are downloaded on demand by:
-
-```sh
-./Scripts/prepare-vendor-cli.sh
-```
-
-Current bundled runtime target:
-
-- Apple `container` version: `0.12.1`
-- Source: https://github.com/apple/container/releases/tag/0.12.1
-- Asset: `container-0.12.1-installer-signed.pkg`
-
-## Development
-
-```sh
-swift build
-swift test
-swift run
-```
-
-Before opening a pull request:
-
-```sh
-./Scripts/check-oss-ready.sh
-```
-
-## Packaging
-
-Create a distributable zip:
+## Release Packaging
 
 ```sh
 ./Scripts/release-zip.sh
 ```
 
-The zip is written under `Build/`.
+The distributable zip is written to `Build/AppleContainerDesktop-<version>.zip`.
 
-For repository publication steps, see [PUBLISHING.md](PUBLISHING.md).
+## Bundled Apple Runtime
+
+This repository does not commit Apple's installer package or expanded runtime payload.
+
+Current packaging target:
+
+- Apple `container` version: `0.12.1`
+- Source release: https://github.com/apple/container/releases/tag/0.12.1
+- Asset: `container-0.12.1-installer-signed.pkg`
+
+See [NOTICE](NOTICE) for attribution and [docs/CLI_COVERAGE.md](docs/CLI_COVERAGE.md) for the GUI command coverage model.
+
+## Project Documentation
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [CLI coverage](docs/CLI_COVERAGE.md)
+- [Contributing](CONTRIBUTING.md)
+- [Security policy](SECURITY.md)
+- [Support](SUPPORT.md)
+- [Release and publishing checklist](PUBLISHING.md)
+- [Roadmap](ROADMAP.md)
+- [Changelog](CHANGELOG.md)
 
 ## Security
 
-Please report vulnerabilities privately. See [SECURITY.md](SECURITY.md).
-
-## Contributing
-
-Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Please report vulnerabilities privately. Do not open public issues for security problems. See [SECURITY.md](SECURITY.md).
 
 ## License
 
-This project is licensed under the Apache License 2.0. See [LICENSE](LICENSE).
+Apple Container Desktop is licensed under the Apache License 2.0. See [LICENSE](LICENSE).
 
-Apple's `container` project is also Apache-2.0 licensed. The release build embeds Apple's official signed runtime payload; see [NOTICE](NOTICE).
+Apple's `container` project is also Apache-2.0 licensed. Release builds embed Apple's official signed runtime payload; see [NOTICE](NOTICE).

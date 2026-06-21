@@ -1,11 +1,19 @@
 # Changelog
 
+All notable changes to Apple Container Desktop are documented here.
+
 ## Unreleased
 
-- Initial native macOS SwiftUI app shell
-- Docker Desktop-style dashboard, containers, images, volumes, networks, build, registries, machines, diagnostics, and settings
-- App bundle packaging with Apple's official signed `container` 0.12.1 payload
-- OSS project documentation, GitHub templates, and CI workflow
-- Command Center exposing all documented Apple `container` 0.12.1 leaf commands and options through GUI forms
-- Expanded Run/Create UI for CPU, memory, env, DNS, network, port, volume, mount, tmpfs, runtime, capability, and image-fetch settings
-- Expanded Build, Volume, Network, Builder, and lifecycle controls for advanced CLI options
+- Polished public documentation for the open-source repository.
+
+## 0.1.0 - 2026-06-20
+
+Initial open-source release.
+
+- Added a native macOS SwiftUI app shell.
+- Added dashboard, containers, images, volumes, networks, build, registries, diagnostics, settings, and Command Center screens.
+- Added GUI access to every documented Apple `container` 0.12.1 leaf command and option through Command Center.
+- Expanded Run/Create workflows for CPU, memory, environment, DNS, network, port, volume, mount, tmpfs, runtime, capability, and image-fetch settings.
+- Expanded Build, Volume, Network, Builder, and container lifecycle controls for advanced CLI options.
+- Added app bundle packaging that embeds Apple's official signed `container` 0.12.1 payload.
+- Added app icon generation, OSS documentation, GitHub templates, CI, release packaging scripts, and command catalog tests.
