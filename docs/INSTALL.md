@@ -13,14 +13,14 @@ The app shell can be built on macOS 14 or newer, but runtime functionality depen
 ## Download a Release
 
 1. Open the [Releases page](https://github.com/ryusei-mogi/AppleContainerDesktop/releases).
-2. Download `AppleContainerDesktop-<version>.zip`.
+2. Download `AppleContainerDesktop-0.1.2.zip` from the latest release.
 3. Unzip the archive.
 4. Move `AppleContainerDesktop.app` to `/Applications` if desired.
 5. Open the app.
 
 ## First Launch on macOS
 
-The first public artifacts are not Developer ID signed or notarized.
+Current public artifacts are not Developer ID signed or notarized.
 
 If macOS blocks the first launch:
 

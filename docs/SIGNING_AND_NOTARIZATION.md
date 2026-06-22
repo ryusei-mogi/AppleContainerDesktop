@@ -1,6 +1,6 @@
 # Signing and Notarization
 
-The initial release artifact is not Developer ID signed or notarized.
+Current public release artifacts are not Developer ID signed or notarized.
 
 This document records the intended path for maintainers.
 

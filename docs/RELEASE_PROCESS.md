@@ -20,6 +20,8 @@ Check:
 ./Scripts/smoke-gui-refresh.sh
 ```
 
+The GUI smoke test launches the built app and records the real bundled `container` CLI calls. It must pass before publishing a zip so Dashboard refresh cannot regress into unavailable machine-plugin calls or invalid `--format json` flag combinations.
+
 ## 3. Build the Artifact
 
 ```sh
@@ -48,15 +50,15 @@ See [SIGNING_AND_NOTARIZATION.md](SIGNING_AND_NOTARIZATION.md).
 Example:
 
 ```sh
-gh release create v0.1.0 Build/AppleContainerDesktop-0.1.0.zip \
-  --title "Apple Container Desktop v0.1.0" \
+gh release create v<version> Build/AppleContainerDesktop-<version>.zip \
+  --title "Apple Container Desktop v<version>" \
   --notes-file RELEASE_NOTES.md
 ```
 
 ## 7. Verify GitHub Release
 
 ```sh
-gh release view v0.1.0 --json tagName,name,url,assets
+gh release view v<version> --json tagName,name,url,assets
 ```
 
 Confirm the artifact is attached and downloadable.

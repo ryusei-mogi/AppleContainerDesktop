@@ -16,9 +16,9 @@ Release app bundles embed Apple's official signed `container` payload. The sourc
 
 Yes. Set a custom CLI path in Settings.
 
-## Why is the first release not notarized?
+## Why are public artifacts not notarized yet?
 
-Developer ID signing and notarization require maintainer-side Apple developer credentials. The first release is unsigned while the project is still early.
+Developer ID signing and notarization require maintainer-side Apple developer credentials. Current public artifacts are unsigned while the project is still early.
 
 ## Does Command Center cover every CLI option?
 

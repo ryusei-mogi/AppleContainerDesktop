@@ -8,7 +8,7 @@ Apple Container Desktop is a native macOS SwiftUI app for Apple's [`container`](
 
 It gives Apple container users a desktop control surface for everyday container work while keeping the runtime boundary clean: the app shells out to Apple's official CLI instead of reimplementing container execution.
 
-> Status: early open-source release. The app is useful for local workflows, but the downloadable artifact is not yet Developer ID signed or notarized.
+> Status: early open-source release. The current verified release is `v0.1.2` / build `3`. Downloadable artifacts are not yet Developer ID signed or notarized.
 
 ## What It Does
 
@@ -37,9 +37,9 @@ Development:
 
 ## Install
 
-Download the latest zip from the [Releases page](https://github.com/ryusei-mogi/AppleContainerDesktop/releases), unzip it, and open `AppleContainerDesktop.app`.
+Download `AppleContainerDesktop-0.1.2.zip` from the [latest release](https://github.com/ryusei-mogi/AppleContainerDesktop/releases/latest), unzip it, and open `AppleContainerDesktop.app`.
 
-Because the first release is not notarized, macOS may require you to open it from Finder with **Open** from the context menu.
+Because current public artifacts are not notarized, macOS may require you to open the app from Finder with **Open** from the context menu.
 
 ## Build From Source
 
@@ -79,10 +79,14 @@ Build/AppleContainerDesktop.app/Contents/Resources/container-cli
 ## Release Packaging
 
 ```sh
+./Scripts/check-oss-ready.sh
+./Scripts/smoke-gui-refresh.sh
 ./Scripts/release-zip.sh
 ```
 
 The distributable zip is written to `Build/AppleContainerDesktop-<version>.zip`.
+
+`smoke-gui-refresh.sh` launches the built app, records the real bundled `container` CLI calls used by Dashboard refresh, and fails if unavailable machine-plugin commands or invalid `--format json` flag combinations reappear.
 
 ## Bundled Apple Runtime
 

@@ -4,6 +4,8 @@ All notable changes to Apple Container Desktop are documented here.
 
 ## Unreleased
 
+- Aligned README, installation, publishing, and release-process documentation with the current `v0.1.2` verified release.
+
 ## 0.1.2 - 2026-06-22
 
 - Added a GUI startup smoke test that records the app's real bundled `container` CLI calls.
