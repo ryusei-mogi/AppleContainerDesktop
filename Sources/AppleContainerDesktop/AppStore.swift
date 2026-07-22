@@ -6,6 +6,7 @@ final class AppStore: ObservableObject {
     @Published var selection: SidebarSection = .dashboard
     @Published var summary = SystemSummary()
     @Published var containers: [ContainerRecord] = []
+    @Published var pendingContainers: [ContainerRecord] = []
     @Published var images: [ImageRecord] = []
     @Published var volumes: [VolumeRecord] = []
     @Published var networks: [NetworkRecord] = []
@@ -16,19 +17,30 @@ final class AppStore: ObservableObject {
     @Published var selectedNetworkName: String?
     @Published var logsOutput = ""
     @Published var inspectOutput = ""
+    @Published var execOutput = ""
+    @Published var exportOutput = ""
     @Published var diagnosticsOutput = ""
     @Published var buildOutput = ""
     @Published var builderStatus = "Not checked"
+    @Published var systemProperties: [SystemPropertyRecord] = []
+    @Published var diskUsage = DiskUsageSummary()
+    @Published var diskUsageOutput = "Not checked"
     @Published var recentCommands: [RecentCommand] = []
     @Published var isRefreshing = false
+    @Published private(set) var activeActionCount = 0
     @Published var activityText = "Idle"
     @Published var lastError: String?
 
     private let cli = ContainerCLI()
     private var refreshTask: Task<Void, Never>?
+    private var refreshRequested = false
+    private var lastErrorFromRefresh = false
 
     var selectedContainer: ContainerRecord? {
-        containers.first { $0.id == selectedContainerID || $0.name == selectedContainerID }
+        guard let selectedContainerID else {
+            return visibleContainers.first
+        }
+        return visibleContainers.first { matchesContainerSelection($0, selectedContainerID) }
     }
 
     var selectedImage: ImageRecord? {
@@ -41,6 +53,18 @@ final class AppStore: ObservableObject {
 
     var stoppedContainers: Int {
         max(0, containers.count - runningContainers)
+    }
+
+    var visibleContainers: [ContainerRecord] {
+        pendingContainers + containers
+    }
+
+    var isBusy: Bool {
+        activeActionCount > 0
+    }
+
+    var errorTitle: String {
+        lastErrorFromRefresh ? "Refresh Failed" : "Action Failed"
     }
 
     func appear() {
@@ -65,12 +89,27 @@ final class AppStore: ObservableObject {
     }
 
     func refreshAll() async {
-        guard !isRefreshing else { return }
+        if isRefreshing {
+            refreshRequested = true
+            return
+        }
+
+        repeat {
+            refreshRequested = false
+            await performRefresh()
+        } while refreshRequested
+    }
+
+    private func performRefresh() async {
         isRefreshing = true
-        activityText = "Refreshing"
+        if activeActionCount == 0 {
+            activityText = "Refreshing"
+        }
         defer {
             isRefreshing = false
-            activityText = "Idle"
+            if activeActionCount == 0 {
+                activityText = "Idle"
+            }
         }
 
         let cliPath = cli.resolvedExecutable()
@@ -86,6 +125,7 @@ final class AppStore: ObservableObject {
             networks = []
             registries = []
             lastError = summary.statusText
+            lastErrorFromRefresh = true
             return
         }
 
@@ -96,6 +136,8 @@ final class AppStore: ObservableObject {
         async let networkResult = cli.run(["network", "list", "--format", "json"], timeout: 15)
         async let registryResult = cli.run(["registry", "list", "--format", "json"], timeout: 15)
         async let builderResult = cli.run(["builder", "status", "--format", "json"], timeout: 10)
+        async let propertiesResult = cli.run(["system", "property", "list", "--format", "json"], timeout: 10)
+        async let diskUsageResult = cli.run(["system", "df", "--format", "json"], timeout: 10)
 
         let stats = await statsResult
         let containerList = await containerResult
@@ -104,37 +146,173 @@ final class AppStore: ObservableObject {
         let networkList = await networkResult
         let registryList = await registryResult
         let builder = await builderResult
+        let properties = await propertiesResult
+        let diskUsage = await diskUsageResult
 
-        containers = ContainerOutputParser.containers(from: containerList.combinedOutput, stats: ContainerOutputParser.stats(from: stats.combinedOutput))
-        images = ContainerOutputParser.images(from: imageList.combinedOutput)
-        volumes = ContainerOutputParser.volumes(from: volumeList.combinedOutput)
-        networks = ContainerOutputParser.networks(from: networkList.combinedOutput)
-        registries = ContainerOutputParser.registries(from: registryList.combinedOutput)
-        builderStatus = builder.succeeded ? ContainerOutputParser.prettyJSONOrRaw(builder.combinedOutput) : builder.combinedOutput
+        if containerList.succeeded {
+            let previousSelection = selectedContainer
+            let snapshots = stats.succeeded ? ContainerOutputParser.stats(from: stats.combinedOutput) : [:]
+            containers = ContainerOutputParser.containers(from: containerList.combinedOutput, stats: snapshots)
+            preserveSelectedContainer(previousSelection)
+        }
 
-        lastError = [
+        if imageList.succeeded {
+            images = ContainerOutputParser.images(from: imageList.combinedOutput)
+            preserveAssetSelections()
+        }
+        if volumeList.succeeded {
+            volumes = ContainerOutputParser.volumes(from: volumeList.combinedOutput)
+            preserveAssetSelections()
+        }
+        if networkList.succeeded {
+            networks = ContainerOutputParser.networks(from: networkList.combinedOutput)
+            preserveAssetSelections()
+        }
+        if registryList.succeeded {
+            registries = ContainerOutputParser.registries(from: registryList.combinedOutput)
+        }
+        if builder.succeeded {
+            builderStatus = ContainerOutputParser.prettyJSONOrRaw(builder.combinedOutput)
+        }
+        if properties.succeeded {
+            systemProperties = ContainerOutputParser.systemProperties(from: properties.combinedOutput)
+        }
+        if diskUsage.succeeded {
+            self.diskUsage = ContainerOutputParser.diskUsage(from: diskUsage.combinedOutput)
+            diskUsageOutput = ContainerOutputParser.prettyJSONOrRaw(diskUsage.combinedOutput)
+        }
+
+        if let failure = [
             status,
             containerList,
             imageList,
             volumeList,
             networkList,
             registryList
-        ]
-        .first(where: { !$0.succeeded && !$0.combinedOutput.isEmpty })?
-        .combinedOutput
+        ].first(where: { !$0.succeeded && !$0.combinedOutput.isEmpty }) {
+            lastError = failure.combinedOutput
+            lastErrorFromRefresh = true
+        } else if lastErrorFromRefresh {
+            lastError = nil
+            lastErrorFromRefresh = false
+        }
+    }
+
+    private func preserveSelectedContainer(_ previousSelection: ContainerRecord?) {
+        guard let selectedContainerID else {
+            self.selectedContainerID = containers.first?.id
+            return
+        }
+
+        if containers.contains(where: { matchesContainerSelection($0, selectedContainerID) }) {
+            return
+        }
+
+        if let previousSelection,
+           let replacement = containers.first(where: { container in
+               container.id == previousSelection.id ||
+                   container.name == previousSelection.name ||
+                   (!container.id.isEmpty && previousSelection.id.hasPrefix(container.id)) ||
+                   (!previousSelection.id.isEmpty && container.id.hasPrefix(previousSelection.id))
+           }) {
+            self.selectedContainerID = replacement.id
+            return
+        }
+
+        self.selectedContainerID = nil
+    }
+
+    private func preserveAssetSelections() {
+        if let selectedImageID,
+           images.contains(where: { $0.id == selectedImageID || $0.displayName == selectedImageID }) {
+            self.selectedImageID = selectedImageID
+        } else {
+            selectedImageID = images.first?.id
+        }
+
+        if let selectedVolumeName,
+           volumes.contains(where: { $0.name == selectedVolumeName }) {
+            self.selectedVolumeName = selectedVolumeName
+        } else {
+            selectedVolumeName = volumes.first?.name
+        }
+
+        if let selectedNetworkName,
+           networks.contains(where: { $0.name == selectedNetworkName }) {
+            self.selectedNetworkName = selectedNetworkName
+        } else {
+            selectedNetworkName = networks.first?.name
+        }
+    }
+
+    private func matchesContainerSelection(_ container: ContainerRecord, _ selection: String) -> Bool {
+        container.id == selection ||
+            container.name == selection ||
+            (!container.id.isEmpty && selection.hasPrefix(container.id)) ||
+            (!selection.isEmpty && container.id.hasPrefix(selection))
     }
 
     @discardableResult
     func runAction(_ args: [String], timeout: TimeInterval = 60, stdin: String? = nil, refreshAfter: Bool = true) async -> CommandResult {
-        activityText = cli.commandLine(for: args)
+        activeActionCount += 1
+        activityText = activityLabel(for: args)
+        defer {
+            activeActionCount = max(0, activeActionCount - 1)
+            if activeActionCount == 0 && !isRefreshing {
+                activityText = "Idle"
+            }
+        }
+
         let result = await cli.run(args, timeout: timeout, stdin: stdin)
         remember(result)
-        lastError = result.succeeded ? nil : result.combinedOutput
-        activityText = "Idle"
+        let actionError = result.succeeded ? nil : result.combinedOutput
+        lastError = actionError
+        lastErrorFromRefresh = false
         if refreshAfter {
             await refreshAll()
         }
+        if let actionError {
+            lastError = actionError
+            lastErrorFromRefresh = false
+        }
         return result
+    }
+
+    private func activityLabel(for args: [String]) -> String {
+        let command = args.first ?? ""
+        let subcommand = args.dropFirst().first ?? ""
+        return switch (command, subcommand) {
+        case ("system", "start"): "Starting runtime"
+        case ("system", "stop"): "Stopping runtime"
+        case ("image", "pull"): "Pulling image"
+        case ("image", "delete"): "Deleting image"
+        case ("image", "prune"): "Pruning images"
+        case ("volume", "create"): "Creating volume"
+        case ("volume", "delete"): "Deleting volume"
+        case ("network", "create"): "Creating network"
+        case ("network", "delete"): "Deleting network"
+        case ("registry", "login"): "Signing in"
+        case ("registry", "logout"): "Signing out"
+        case ("builder", "start"): "Starting builder"
+        case ("builder", "stop"): "Stopping builder"
+        case ("builder", "delete"): "Deleting builder"
+        default:
+            switch command {
+            case "run": "Starting container"
+            case "create": "Creating container"
+            case "start": "Starting container"
+            case "stop": "Stopping container"
+            case "kill": "Stopping container"
+            case "delete": "Deleting container"
+            case "prune": "Pruning containers"
+            case "logs": "Loading logs"
+            case "inspect": "Loading details"
+            case "exec": "Running command"
+            case "export": "Exporting container"
+            case "build": "Building image"
+            default: "Running command"
+            }
+        }
     }
 
     func startSystem() async {
@@ -155,6 +333,39 @@ final class AppStore: ObservableObject {
 
     func stopSystem() async {
         await runAction(["system", "stop"], timeout: 60)
+    }
+
+    func refreshSystemSettings() async {
+        async let propertiesResult = cli.run(["system", "property", "list", "--format", "json"], timeout: 10)
+        async let diskUsageResult = cli.run(["system", "df", "--format", "json"], timeout: 10)
+        let properties = await propertiesResult
+        let diskUsage = await diskUsageResult
+
+        systemProperties = properties.succeeded ? ContainerOutputParser.systemProperties(from: properties.combinedOutput) : []
+        self.diskUsage = diskUsage.succeeded ? ContainerOutputParser.diskUsage(from: diskUsage.combinedOutput) : DiskUsageSummary()
+        diskUsageOutput = diskUsage.succeeded ? ContainerOutputParser.prettyJSONOrRaw(diskUsage.combinedOutput) : diskUsage.combinedOutput
+    }
+
+    func applySystemProperty(id: String, value: String) async {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            await runAction(["system", "property", "clear", id], timeout: 30, refreshAfter: false)
+        } else {
+            await runAction(["system", "property", "set", id, trimmed], timeout: 30, refreshAfter: false)
+        }
+        await refreshSystemSettings()
+    }
+
+    func applySystemProperties(_ properties: [(id: String, value: String)]) async {
+        for property in properties {
+            let trimmed = property.value.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed.isEmpty {
+                await runAction(["system", "property", "clear", property.id], timeout: 30, refreshAfter: false)
+            } else {
+                await runAction(["system", "property", "set", property.id, trimmed], timeout: 30, refreshAfter: false)
+            }
+        }
+        await refreshSystemSettings()
     }
 
     func startContainer(_ container: ContainerRecord, attach: Bool = false, interactive: Bool = false) async {
@@ -198,11 +409,13 @@ final class AppStore: ObservableObject {
         addValue("-n", lines, to: &args)
         args.append(container.id)
         let result = await runAction(args, timeout: 30, refreshAfter: false)
+        guard let selection = selectedContainerID, matchesContainerSelection(container, selection) else { return }
         logsOutput = result.combinedOutput.nilIfBlank ?? "No logs."
     }
 
     func inspectContainer(_ container: ContainerRecord) async {
         let result = await runAction(["inspect", container.id], timeout: 30, refreshAfter: false)
+        guard let selection = selectedContainerID, matchesContainerSelection(container, selection) else { return }
         inspectOutput = ContainerOutputParser.prettyJSONOrRaw(result.combinedOutput)
     }
 
@@ -214,7 +427,8 @@ final class AppStore: ObservableObject {
         args.append(container.id)
         args += commandParts
         let result = await runAction(args, timeout: 120, refreshAfter: false)
-        diagnosticsOutput = result.combinedOutput
+        guard let selection = selectedContainerID, matchesContainerSelection(container, selection) else { return }
+        execOutput = result.combinedOutput.nilIfBlank ?? "No output."
     }
 
     func exportContainer(_ container: ContainerRecord, outputPath: String) async {
@@ -222,11 +436,13 @@ final class AppStore: ObservableObject {
         addValue("--output", outputPath, to: &args)
         args.append(container.id)
         let result = await runAction(args, timeout: 300, refreshAfter: false)
-        diagnosticsOutput = result.combinedOutput
+        guard let selection = selectedContainerID, matchesContainerSelection(container, selection) else { return }
+        exportOutput = result.combinedOutput.nilIfBlank ?? "No output."
     }
 
-    func pullImage(reference: String, platform: String = "") async {
-        guard let reference = reference.nilIfBlank else { return }
+    @discardableResult
+    func pullImage(reference: String, platform: String = "") async -> Bool {
+        guard let reference = reference.nilIfBlank else { return false }
         var args = ["image", "pull", "--progress", "plain"]
         if let platform = platform.nilIfBlank {
             args += ["--platform", platform]
@@ -234,6 +450,7 @@ final class AppStore: ObservableObject {
         args.append(reference)
         let result = await runAction(args, timeout: 900)
         buildOutput = result.combinedOutput
+        return result.succeeded
     }
 
     func deleteImage(_ image: ImageRecord, force: Bool = false) async {
@@ -251,6 +468,7 @@ final class AppStore: ObservableObject {
 
     func inspectImage(_ image: ImageRecord) async {
         let result = await runAction(["image", "inspect", image.displayName], timeout: 30, refreshAfter: false)
+        guard selectedImageID == image.id || selectedImageID == image.displayName else { return }
         inspectOutput = ContainerOutputParser.prettyJSONOrRaw(result.combinedOutput)
     }
 
@@ -292,11 +510,11 @@ final class AppStore: ObservableObject {
     }
 
     func runContainer(options: RunOptions) async {
-        await runAction(containerRunArgs(options: options, createOnly: false), timeout: 900)
+        await runOrCreateContainer(options: options, createOnly: false, timeout: 900)
     }
 
     func createContainer(options: RunOptions) async {
-        await runAction(containerRunArgs(options: options, createOnly: true), timeout: 900)
+        await runOrCreateContainer(options: options, createOnly: true, timeout: 900)
     }
 
     func runContainerPreview(options: RunOptions, createOnly: Bool = false) -> String {
@@ -358,14 +576,67 @@ final class AppStore: ObservableObject {
         return args
     }
 
-    func createVolume(name: String, size: String, labels: String = "", opts: String = "") async {
-        guard let name = name.nilIfBlank else { return }
+    private func runOrCreateContainer(options: RunOptions, createOnly: Bool, timeout: TimeInterval) async {
+        let pendingID = addPendingContainer(options: options, createOnly: createOnly)
+        let args = containerRunArgs(options: options, createOnly: createOnly)
+        let result = await runAction(args, timeout: timeout, refreshAfter: false)
+        if shouldInstallRecommendedKernel(after: result) {
+            let kernelResult = await runAction(["system", "kernel", "set", "--recommended"], timeout: 300, refreshAfter: false)
+            if kernelResult.succeeded {
+                await runAction(args, timeout: timeout, refreshAfter: false)
+            }
+        }
+        await refreshAll()
+        removePendingContainer(id: pendingID)
+    }
+
+    private func addPendingContainer(options: RunOptions, createOnly: Bool) -> String {
+        let id = "pending-\(UUID().uuidString)"
+        let image = options.image.nilIfBlank ?? "container"
+        let name = options.name.nilIfBlank ?? image
+        let status = createOnly ? "Creating..." : "Starting..."
+        pendingContainers.insert(
+            ContainerRecord(
+                id: id,
+                name: name,
+                image: image,
+                command: options.command,
+                state: status,
+                status: status,
+                ports: options.ports,
+                created: "Now",
+                isTransient: true
+            ),
+            at: 0
+        )
+        selection = .containers
+        selectedContainerID = id
+        return id
+    }
+
+    private func removePendingContainer(id: String) {
+        pendingContainers.removeAll { $0.id == id }
+        if selectedContainerID == id {
+            selectedContainerID = containers.first?.id
+        }
+    }
+
+    private func shouldInstallRecommendedKernel(after result: CommandResult) -> Bool {
+        guard !result.succeeded else { return false }
+        let output = result.combinedOutput.lowercased()
+        return output.contains("default kernel not configured") &&
+            output.contains("system kernel set")
+    }
+
+    @discardableResult
+    func createVolume(name: String, size: String, labels: String = "", opts: String = "") async -> Bool {
+        guard let name = name.nilIfBlank else { return false }
         var args = ["volume", "create"]
         if let size = size.nilIfBlank { args += ["-s", size] }
         addRepeated("--label", labels, to: &args)
         addRepeated("--opt", opts, to: &args)
         args.append(name)
-        await runAction(args, timeout: 60)
+        return await runAction(args, timeout: 60).succeeded
     }
 
     func deleteVolume(_ volume: VolumeRecord?, all: Bool = false) async {
@@ -384,11 +655,13 @@ final class AppStore: ObservableObject {
 
     func inspectVolume(_ volume: VolumeRecord) async {
         let result = await runAction(["volume", "inspect", volume.name], timeout: 30, refreshAfter: false)
+        guard selectedVolumeName == volume.name else { return }
         inspectOutput = ContainerOutputParser.prettyJSONOrRaw(result.combinedOutput)
     }
 
-    func createNetwork(name: String, subnet: String, internalOnly: Bool, subnetV6: String = "", plugin: String = "", pluginVariant: String = "", labels: String = "") async {
-        guard let name = name.nilIfBlank else { return }
+    @discardableResult
+    func createNetwork(name: String, subnet: String, internalOnly: Bool, subnetV6: String = "", plugin: String = "", pluginVariant: String = "", labels: String = "") async -> Bool {
+        guard let name = name.nilIfBlank else { return false }
         var args = ["network", "create"]
         if internalOnly { args.append("--internal") }
         if let subnet = subnet.nilIfBlank { args += ["--subnet", subnet] }
@@ -397,7 +670,7 @@ final class AppStore: ObservableObject {
         addValue("--plugin-variant", pluginVariant, to: &args)
         addRepeated("--label", labels, to: &args)
         args.append(name)
-        await runAction(args, timeout: 60)
+        return await runAction(args, timeout: 60).succeeded
     }
 
     func deleteNetwork(_ network: NetworkRecord?, all: Bool = false) async {
@@ -416,17 +689,19 @@ final class AppStore: ObservableObject {
 
     func inspectNetwork(_ network: NetworkRecord) async {
         let result = await runAction(["network", "inspect", network.name], timeout: 30, refreshAfter: false)
+        guard selectedNetworkName == network.name else { return }
         inspectOutput = ContainerOutputParser.prettyJSONOrRaw(result.combinedOutput)
     }
 
-    func registryLogin(server: String, username: String, password: String) async {
-        guard let server = server.nilIfBlank else { return }
+    @discardableResult
+    func registryLogin(server: String, username: String, password: String) async -> Bool {
+        guard let server = server.nilIfBlank else { return false }
         var args = ["registry", "login", "--password-stdin"]
         if let username = username.nilIfBlank {
             args += ["--username", username]
         }
         args.append(server)
-        await runAction(args, timeout: 120, stdin: password + "\n")
+        return await runAction(args, timeout: 120, stdin: password + "\n").succeeded
     }
 
     func registryLogout(_ registry: RegistryRecord) async {

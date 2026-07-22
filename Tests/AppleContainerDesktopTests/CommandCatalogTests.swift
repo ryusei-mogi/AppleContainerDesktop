@@ -80,4 +80,8 @@ final class CommandCatalogTests: XCTestCase {
 
         XCTAssertEqual(args, ["image", "list", "--format", "json"])
     }
+
+    func testShellWordsKeepQuotedExecScriptAsSingleArgument() {
+        XCTAssertEqual(ShellWords.split("/bin/sh -lc 'uname -a'"), ["/bin/sh", "-lc", "uname -a"])
+    }
 }

@@ -106,6 +106,50 @@ struct SystemSummary: Equatable {
     var lastUpdated: Date?
 }
 
+struct SystemPropertyRecord: Identifiable, Hashable {
+    var id: String
+    var type: String
+    var description: String
+    var value: String
+}
+
+struct DiskUsageCategory: Identifiable, Equatable {
+    var id: String
+    var name: String
+    var total: Int
+    var active: Int
+    var sizeInBytes: Int64
+    var reclaimableInBytes: Int64
+
+    var formattedSize: String {
+        ByteCountFormatter.string(fromByteCount: sizeInBytes, countStyle: .file)
+    }
+
+    var formattedReclaimable: String {
+        ByteCountFormatter.string(fromByteCount: reclaimableInBytes, countStyle: .file)
+    }
+}
+
+struct DiskUsageSummary: Equatable {
+    var categories: [DiskUsageCategory] = []
+
+    var totalInBytes: Int64 {
+        categories.reduce(0) { $0 + $1.sizeInBytes }
+    }
+
+    var reclaimableInBytes: Int64 {
+        categories.reduce(0) { $0 + $1.reclaimableInBytes }
+    }
+
+    var formattedTotal: String {
+        ByteCountFormatter.string(fromByteCount: totalInBytes, countStyle: .file)
+    }
+
+    var formattedReclaimable: String {
+        ByteCountFormatter.string(fromByteCount: reclaimableInBytes, countStyle: .file)
+    }
+}
+
 struct ResourceSnapshot: Equatable, Hashable {
     var cpu: String = "-"
     var memory: String = "-"
@@ -124,6 +168,7 @@ struct ContainerRecord: Identifiable, Hashable {
     var ports: String
     var created: String
     var snapshot: ResourceSnapshot = ResourceSnapshot()
+    var isTransient: Bool = false
 
     var displayName: String { name.isEmpty ? shortID : name }
     var shortID: String { String(id.prefix(12)) }

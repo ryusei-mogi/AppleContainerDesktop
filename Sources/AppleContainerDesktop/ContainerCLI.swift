@@ -376,17 +376,32 @@ enum ContainerOutputParser {
 
     static func containers(from text: String, stats: [String: ResourceSnapshot] = [:]) -> [ContainerRecord] {
         records(from: text).map { dictionary in
-            let id = string(dictionary, ["id", "ID", "containerID", "containerId", "name"])
+            let configuration = nestedDictionary(dictionary, ["configuration", "Configuration"])
+            let imageConfiguration = nestedDictionary(configuration, ["image", "Image"])
+            let process = nestedDictionary(configuration, ["initProcess", "process", "Process"])
+            let id = string(dictionary, ["id", "ID", "containerID", "containerId"])
+                .nilIfBlank ?? string(configuration, ["id", "ID"])
             let name = string(dictionary, ["name", "names", "Names"])
+                .nilIfBlank ?? string(configuration, ["name", "Name"])
+            let image = string(dictionary, ["image", "Image", "imageName"])
+                .nilIfBlank ?? string(imageConfiguration, ["reference", "Reference"])
+            let executable = string(process, ["executable", "Executable"])
+            let arguments = (process["arguments"] as? [Any] ?? []).map(stringify)
+            let parsedCommand = ([executable] + arguments).filter { !$0.isEmpty }.joined(separator: " ")
+            let status = string(dictionary, ["status", "Status"])
+            let state = string(dictionary, ["state", "State"]).nilIfBlank ?? status
+            let created = string(dictionary, ["created", "Created", "createdAt", "CreatedAt"])
+                .nilIfBlank ?? formattedReferenceDate(dictionary["startedDate"])
             let record = ContainerRecord(
                 id: id.isEmpty ? UUID().uuidString : id,
                 name: name,
-                image: string(dictionary, ["image", "Image", "imageName"]),
-                command: string(dictionary, ["command", "Command", "args"]),
-                state: string(dictionary, ["state", "State"]),
-                status: string(dictionary, ["status", "Status"]),
-                ports: string(dictionary, ["ports", "Ports", "publishedPorts"]),
-                created: string(dictionary, ["created", "Created", "createdAt", "CreatedAt"])
+                image: image,
+                command: string(dictionary, ["command", "Command", "args"]).nilIfBlank ?? parsedCommand,
+                state: state,
+                status: status,
+                ports: string(dictionary, ["ports", "Ports", "publishedPorts"]).nilIfBlank
+                    ?? string(configuration, ["publishedPorts"]),
+                created: created
             )
             return record.withSnapshot(stats[id] ?? stats[name] ?? ResourceSnapshot())
         }
@@ -394,17 +409,22 @@ enum ContainerOutputParser {
 
     static func images(from text: String) -> [ImageRecord] {
         records(from: text).map { dictionary in
+            let descriptor = nestedDictionary(dictionary, ["descriptor", "Descriptor"])
             let reference = string(dictionary, ["reference", "Reference", "name", "Name"])
             let repository = string(dictionary, ["repository", "Repository", "repo"])
             let tag = string(dictionary, ["tag", "Tag"])
-            let id = string(dictionary, ["id", "ID", "imageID", "digest", "Digest"])
+            let digest = string(dictionary, ["digest", "Digest"]).nilIfBlank
+                ?? string(descriptor, ["digest", "Digest"])
+            let id = string(dictionary, ["id", "ID", "imageID"]).nilIfBlank ?? digest
+            let size = string(dictionary, ["size", "Size", "fullSize"]).nilIfBlank
+                ?? formattedBytes(descriptor["size"])
             return ImageRecord(
                 id: id.isEmpty ? reference : id,
                 reference: reference,
                 repository: repository,
                 tag: tag,
-                digest: string(dictionary, ["digest", "Digest"]),
-                size: string(dictionary, ["size", "Size", "fullSize"]),
+                digest: digest,
+                size: size,
                 created: string(dictionary, ["created", "Created", "createdAt"])
             )
         }
@@ -425,13 +445,22 @@ enum ContainerOutputParser {
 
     static func networks(from text: String) -> [NetworkRecord] {
         records(from: text).map { dictionary in
-            let name = string(dictionary, ["name", "Name"])
+            let configuration = nestedDictionary(dictionary, ["config", "configuration", "Config"])
+            let plugin = nestedDictionary(configuration, ["pluginInfo", "PluginInfo"])
+            let status = nestedDictionary(dictionary, ["status", "Status"])
+            let name = string(dictionary, ["name", "Name", "id", "ID"]).nilIfBlank
+                ?? string(configuration, ["id", "name"])
+            let ipv4Subnet = string(status, ["ipv4Subnet", "subnet", "Subnet"])
+            let ipv6Subnet = string(status, ["ipv6Subnet"])
             return NetworkRecord(
                 name: name.isEmpty ? UUID().uuidString : name,
-                driver: string(dictionary, ["driver", "Driver"]),
-                subnet: string(dictionary, ["subnet", "Subnet", "subnets"]),
-                gateway: string(dictionary, ["gateway", "Gateway"]),
-                created: string(dictionary, ["created", "Created", "createdAt"])
+                driver: string(dictionary, ["driver", "Driver"]).nilIfBlank
+                    ?? string(plugin, ["plugin", "Plugin"]),
+                subnet: [ipv4Subnet, ipv6Subnet].filter { !$0.isEmpty }.joined(separator: ", "),
+                gateway: string(dictionary, ["gateway", "Gateway"]).nilIfBlank
+                    ?? string(status, ["ipv4Gateway", "gateway", "Gateway"]),
+                created: string(dictionary, ["created", "Created", "createdAt"]).nilIfBlank
+                    ?? formattedReferenceDate(configuration["creationDate"])
             )
         }
     }
@@ -452,15 +481,77 @@ enum ContainerOutputParser {
         for dictionary in records(from: text) {
             let id = string(dictionary, ["id", "ID", "container", "Container", "name", "Name"])
             guard !id.isEmpty else { continue }
+            let memoryUsage = int64(dictionary, ["memoryUsageBytes"])
+            let memoryLimit = int64(dictionary, ["memoryLimitBytes"])
+            let memory = memoryUsage.map { usage in
+                let formattedUsage = ByteCountFormatter.string(fromByteCount: usage, countStyle: .memory)
+                guard let memoryLimit, memoryLimit > 0 else { return formattedUsage }
+                return "\(formattedUsage) / \(ByteCountFormatter.string(fromByteCount: memoryLimit, countStyle: .memory))"
+            } ?? string(dictionary, ["memory", "Memory", "memUsage", "MemUsage"])
+            let cpu = double(dictionary, ["cpuUsageUsec"]).map {
+                String(format: "%.2f s", $0 / 1_000_000)
+            } ?? string(dictionary, ["cpu", "CPU", "cpuPercent", "CPUPerc"])
+            let network = formattedIO(
+                read: int64(dictionary, ["networkRxBytes"]),
+                write: int64(dictionary, ["networkTxBytes"])
+            )
+            let block = formattedIO(
+                read: int64(dictionary, ["blockReadBytes"]),
+                write: int64(dictionary, ["blockWriteBytes"])
+            )
             snapshots[id] = ResourceSnapshot(
-                cpu: string(dictionary, ["cpu", "CPU", "cpuPercent", "CPUPerc"]),
-                memory: string(dictionary, ["memory", "Memory", "memUsage", "MemUsage"]),
-                networkIO: string(dictionary, ["network", "Network", "netIO", "NetIO"]),
-                blockIO: string(dictionary, ["block", "Block", "blockIO", "BlockIO"]),
-                pids: string(dictionary, ["pids", "PIDs", "pidCount"])
+                cpu: cpu.nilIfBlank ?? "-",
+                memory: memory.nilIfBlank ?? "-",
+                networkIO: network.nilIfBlank
+                    ?? string(dictionary, ["network", "Network", "netIO", "NetIO"]),
+                blockIO: block.nilIfBlank
+                    ?? string(dictionary, ["block", "Block", "blockIO", "BlockIO"]),
+                pids: string(dictionary, ["numProcesses", "pids", "PIDs", "pidCount"])
             )
         }
         return snapshots
+    }
+
+    static func systemProperties(from text: String) -> [SystemPropertyRecord] {
+        records(from: text).compactMap { dictionary in
+            let id = string(dictionary, ["id", "ID"])
+            guard !id.isEmpty else { return nil }
+
+            return SystemPropertyRecord(
+                id: id,
+                type: string(dictionary, ["type", "Type"]),
+                description: string(dictionary, ["description", "Description"]),
+                value: string(dictionary, ["value", "Value"])
+            )
+        }
+    }
+
+    static func diskUsage(from text: String) -> DiskUsageSummary {
+        guard let data = jsonSubstring(in: text)?.data(using: .utf8),
+              let dictionary = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else {
+            return DiskUsageSummary()
+        }
+
+        let definitions = [
+            (id: "containers", name: "Containers"),
+            (id: "images", name: "Images"),
+            (id: "volumes", name: "Volumes")
+        ]
+
+        let categories = definitions.compactMap { definition -> DiskUsageCategory? in
+            guard let values = dictionary[definition.id] as? [String: Any] else { return nil }
+            return DiskUsageCategory(
+                id: definition.id,
+                name: definition.name,
+                total: (values["total"] as? NSNumber)?.intValue ?? 0,
+                active: (values["active"] as? NSNumber)?.intValue ?? 0,
+                sizeInBytes: (values["sizeInBytes"] as? NSNumber)?.int64Value ?? 0,
+                reclaimableInBytes: (values["reclaimable"] as? NSNumber)?.int64Value ?? 0
+            )
+        }
+
+        return DiskUsageSummary(categories: categories)
     }
 
     static func prettyJSONOrRaw(_ text: String) -> String {
@@ -570,6 +661,63 @@ enum ContainerOutputParser {
             .filter { !$0.isEmpty }
     }
 
+    private static func nestedDictionary(_ dictionary: [String: Any], _ keys: [String]) -> [String: Any] {
+        for key in keys {
+            if let value = dictionary[key] as? [String: Any] {
+                return value
+            }
+            if let actualKey = dictionary.keys.first(where: { $0.caseInsensitiveCompare(key) == .orderedSame }),
+               let value = dictionary[actualKey] as? [String: Any] {
+                return value
+            }
+        }
+        return [:]
+    }
+
+    private static func int64(_ dictionary: [String: Any], _ keys: [String]) -> Int64? {
+        for key in keys {
+            let value = dictionary[key] ?? dictionary.first { $0.key.caseInsensitiveCompare(key) == .orderedSame }?.value
+            if let number = value as? NSNumber {
+                return number.int64Value
+            }
+            if let string = value as? String, let number = Int64(string) {
+                return number
+            }
+        }
+        return nil
+    }
+
+    private static func double(_ dictionary: [String: Any], _ keys: [String]) -> Double? {
+        for key in keys {
+            let value = dictionary[key] ?? dictionary.first { $0.key.caseInsensitiveCompare(key) == .orderedSame }?.value
+            if let number = value as? NSNumber {
+                return number.doubleValue
+            }
+            if let string = value as? String, let number = Double(string) {
+                return number
+            }
+        }
+        return nil
+    }
+
+    private static func formattedBytes(_ value: Any?) -> String {
+        guard let number = value as? NSNumber else { return "" }
+        return ByteCountFormatter.string(fromByteCount: number.int64Value, countStyle: .file)
+    }
+
+    private static func formattedReferenceDate(_ value: Any?) -> String {
+        guard let number = value as? NSNumber else { return "" }
+        return Date(timeIntervalSinceReferenceDate: number.doubleValue)
+            .formatted(date: .abbreviated, time: .shortened)
+    }
+
+    private static func formattedIO(read: Int64?, write: Int64?) -> String {
+        guard read != nil || write != nil else { return "" }
+        let readText = ByteCountFormatter.string(fromByteCount: read ?? 0, countStyle: .memory)
+        let writeText = ByteCountFormatter.string(fromByteCount: write ?? 0, countStyle: .memory)
+        return "RX \(readText) / TX \(writeText)"
+    }
+
     private static func string(_ dictionary: [String: Any], _ keys: [String]) -> String {
         for key in keys {
             if let value = dictionary[key] {
@@ -587,10 +735,12 @@ enum ContainerOutputParser {
         switch value {
         case let string as String:
             return string
-        case let number as NSNumber:
-            return number.stringValue
         case let bool as Bool:
             return bool ? "true" : "false"
+        case let number as NSNumber:
+            return number.stringValue
+        case _ as NSNull:
+            return ""
         case let array as [Any]:
             return array.map(stringify).joined(separator: ", ")
         case let dictionary as [String: Any]:

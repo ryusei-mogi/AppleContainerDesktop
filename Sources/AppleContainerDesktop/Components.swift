@@ -30,19 +30,32 @@ struct PageHeader<Trailing: View>: View {
     }
 
     var body: some View {
-        HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title)
-                    .font(.title2)
-                    .fontWeight(.semibold)
-                Text(subtitle)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: 16) {
+                headerText
+                Spacer(minLength: 12)
+                trailing
+                    .fixedSize()
             }
-            Spacer()
-            trailing
+
+            VStack(alignment: .leading, spacing: 10) {
+                headerText
+                trailing
+            }
         }
         .padding(.bottom, 4)
+    }
+
+    private var headerText: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title)
+                .font(.title2)
+                .fontWeight(.semibold)
+            Text(subtitle)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+        }
     }
 }
 
@@ -62,6 +75,25 @@ struct StatusPill: View {
         .padding(.vertical, 5)
         .background(summary.health.tint.opacity(0.12), in: Capsule())
         .foregroundStyle(summary.health.tint)
+    }
+}
+
+struct AttentionPill: View {
+    var title: String
+    var systemImage: String = "exclamationmark.triangle.fill"
+    var tint: Color = .orange
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: systemImage)
+            Text(title)
+                .fontWeight(.medium)
+        }
+        .font(.caption)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(tint.opacity(0.12), in: Capsule())
+        .foregroundStyle(tint)
     }
 }
 
@@ -149,14 +181,17 @@ struct InspectorShell<Content: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(title)
-                .font(.headline)
-            content
-            Spacer(minLength: 0)
+        ScrollView(.vertical) {
+            VStack(alignment: .leading, spacing: 14) {
+                Text(title)
+                    .font(.headline)
+                content
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
         }
-        .padding(16)
-        .frame(width: 360)
+        .frame(minWidth: 300, idealWidth: 360, maxWidth: 420)
+        .frame(maxHeight: .infinity, alignment: .top)
         .background(Color(nsColor: .windowBackgroundColor))
     }
 }
@@ -165,19 +200,32 @@ struct KeyValueGrid: View {
     var rows: [(String, String)]
 
     var body: some View {
-        Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 8) {
+        VStack(alignment: .leading, spacing: 8) {
             ForEach(rows, id: \.0) { row in
-                GridRow {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
                     Text(row.0)
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                        .frame(width: 64, alignment: .leading)
                     Text(row.1.isEmpty ? "-" : row.1)
                         .font(.caption)
                         .textSelection(.enabled)
                         .lineLimit(3)
+                        .truncationMode(.middle)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }
+    }
+}
+
+struct DashboardCardButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .opacity(configuration.isPressed ? 0.82 : 1)
+            .scaleEffect(configuration.isPressed ? 0.995 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
 
@@ -201,7 +249,7 @@ struct ErrorBanner: View {
 
 extension View {
     func pagePadding() -> some View {
-        padding(20)
+        padding(.horizontal, 20)
+            .padding(.vertical, 16)
     }
 }
-
