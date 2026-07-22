@@ -4,7 +4,15 @@ All notable changes to Apple Container Desktop are documented here.
 
 ## Unreleased
 
-- Aligned README, installation, publishing, and release-process documentation with the current `v0.1.2` verified release.
+## 0.1.3 - 2026-07-22
+
+- Refreshed the dashboard, navigation, resource screens, and Command Center with responsive layouts and clearer action feedback.
+- Added guided container, image, volume, network, builder, and registry operations, including destructive-action confirmations.
+- Added system property management and disk-usage summaries for the Apple `container` runtime.
+- Added a curated catalog of 100 popular container images with macOS compatibility guidance and ready-to-run defaults.
+- Improved parsing for nested container and network configuration, resource metrics, system properties, and disk usage.
+- Expanded automated coverage for the command catalog, image catalog, system properties, disk usage, and nested CLI responses.
+- Aligned README, installation, publishing, and release-process documentation with the current `v0.1.3` verified release.
 
 ## 0.1.2 - 2026-06-22
 

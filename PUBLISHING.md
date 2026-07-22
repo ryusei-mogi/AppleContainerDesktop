@@ -49,7 +49,7 @@ Build/AppleContainerDesktop-<version>.zip
 
 ## GitHub Release
 
-- [ ] Create a tag such as `v0.1.2` or the next semantic version.
+- [ ] Create a tag such as `v0.1.3` or the next semantic version.
 - [ ] Create release notes from `CHANGELOG.md`.
 - [ ] Attach the zip artifact from `Build/`.
 - [ ] State whether the artifact is signed and notarized.

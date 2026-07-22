@@ -8,7 +8,7 @@ Apple Container Desktop is a native macOS SwiftUI app for Apple's [`container`](
 
 It gives Apple container users a desktop control surface for everyday container work while keeping the runtime boundary clean: the app shells out to Apple's official CLI instead of reimplementing container execution.
 
-> Status: early open-source release. The current verified release is `v0.1.2` / build `3`. Downloadable artifacts are not yet Developer ID signed or notarized.
+> Status: early open-source release. The current verified release is `v0.1.3` / build `4`. Downloadable artifacts are not yet Developer ID signed or notarized.
 
 ## What It Does
 
@@ -16,9 +16,10 @@ It gives Apple container users a desktop control surface for everyday container 
 - Runs, creates, starts, stops, kills, deletes, inspects, exports, and logs containers
 - Supports CPU, memory, environment, DNS, network, port, volume, mount, tmpfs, runtime, capability, Rosetta, SSH agent, and virtualization settings
 - Pulls, pushes, saves, loads, tags, inspects, deletes, and prunes images
+- Offers a curated catalog of 100 popular images with compatibility guidance and ready-to-run defaults
 - Creates, inspects, deletes, and prunes volumes and networks
 - Starts, stops, deletes, and configures the image builder
-- Manages registry logins and diagnostics
+- Manages registry logins, runtime system properties, disk usage, and diagnostics
 - Provides a Command Center with GUI forms for every documented Apple `container` 0.12.1 leaf command and option
 - Bundles Apple's signed `container` CLI payload into release app bundles
 
@@ -37,7 +38,7 @@ Development:
 
 ## Install
 
-Download `AppleContainerDesktop-0.1.2.zip` from the [latest release](https://github.com/ryusei-mogi/AppleContainerDesktop/releases/latest), unzip it, and open `AppleContainerDesktop.app`.
+Download `AppleContainerDesktop-0.1.3.zip` from the [latest release](https://github.com/ryusei-mogi/AppleContainerDesktop/releases/latest), unzip it, and open `AppleContainerDesktop.app`.
 
 Because current public artifacts are not notarized, macOS may require you to open the app from Finder with **Open** from the context menu.
 
